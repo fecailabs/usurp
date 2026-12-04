@@ -14,6 +14,7 @@ type Config struct {
 	Concurrency int
 	Timeout     int
 	Insecure    bool
+	Resolver    string
 	Proxy       string
 	Agent       string
 	All         bool
@@ -32,6 +33,7 @@ func Parse(args []string) (*Config, error) {
 	set.IntVar(&config.Timeout, "t", 10, "per-request timeout in seconds")
 	set.BoolVar(&config.Insecure, "k", true, "skip TLS certificate verification")
 	set.StringVar(&config.Proxy, "proxy", "", "HTTP or SOCKS proxy URL")
+	set.StringVar(&config.Resolver, "resolver", "", "custom DNS resolver (host or host:port)")
 	set.StringVar(&config.Agent, "a", "usurp", "User-Agent")
 	set.BoolVar(&config.All, "all", false, "report potential as well as confirmed takeovers")
 	set.BoolVar(&config.JSON, "json", false, "write results as JSON")
@@ -57,7 +59,7 @@ func Parse(args []string) (*Config, error) {
 
 func partition(args []string) ([]string, []string) {
 	valueFlags := map[string]bool{
-		"l": true, "c": true, "t": true, "proxy": true, "a": true, "o": true,
+		"l": true, "c": true, "t": true, "proxy": true, "resolver": true, "a": true, "o": true,
 	}
 	var flagArgs []string
 	var positional []string

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Added a `-resolver host[:port]` flag to query a custom DNS server instead of the system
+  resolver, which also makes takeover detection testable against a controlled DNS fixture.
+
+
 ## 0.3.0
 
 - Added nameserver (lame-delegation) takeover detection: the raw resolver reads the host's

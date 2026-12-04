@@ -108,7 +108,16 @@ func stdlib(host string) Result {
 	return result
 }
 
+var override string
+
+func SetResolver(address string) {
+	override = address
+}
+
 func nameservers() []string {
+	if override != "" {
+		return []string{override}
+	}
 	file, err := os.Open("/etc/resolv.conf")
 	if err == nil {
 		defer file.Close()
@@ -162,7 +171,11 @@ type record struct {
 func resolve(servers []string, host string, qtype uint16) ([]record, int, bool) {
 	query := buildQuery(host, qtype)
 	for _, server := range servers {
-		connection, err := net.DialTimeout("udp", net.JoinHostPort(server, "53"), 3*time.Second)
+		address := server
+		if _, _, portErr := net.SplitHostPort(server); portErr != nil {
+			address = net.JoinHostPort(server, "53")
+		}
+		connection, err := net.DialTimeout("udp", address, 3*time.Second)
 		if err != nil {
 			continue
 		}

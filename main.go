@@ -9,10 +9,11 @@ import (
 	"github.com/fecailabs/usurp/internal/cli"
 	"github.com/fecailabs/usurp/internal/httpx"
 	"github.com/fecailabs/usurp/internal/output"
+	"github.com/fecailabs/usurp/internal/resolve"
 	"github.com/fecailabs/usurp/internal/scan"
 )
 
-const version = "0.3.0"
+const version = "0.3.1"
 
 func main() {
 	config, err := cli.Parse(os.Args[1:])
@@ -32,6 +33,10 @@ func main() {
 	if len(config.Hosts) == 0 {
 		fmt.Fprintln(os.Stderr, "no hosts supplied")
 		os.Exit(1)
+	}
+
+	if config.Resolver != "" {
+		resolve.SetResolver(config.Resolver)
 	}
 
 	client := httpx.New(httpx.Options{
