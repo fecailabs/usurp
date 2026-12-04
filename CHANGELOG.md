@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Added nameserver (lame-delegation) takeover detection: the raw resolver reads the host's
+  and parent's NS records and flags a delegated nameserver that no longer resolves.
+- Added a wildcard-DNS guard that suppresses dangling-delegation findings on zones where a
+  random sibling label also resolves.
+
 ## 0.2.0
 
 - Replaced the standard-library CNAME lookup with a dependency-free raw DNS resolver that

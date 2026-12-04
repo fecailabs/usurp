@@ -2,6 +2,7 @@ package scan
 
 import (
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/fecailabs/usurp/internal/httpx"
@@ -80,12 +81,49 @@ func inspect(client *httpx.Client, options Options, host string) (Finding, bool)
 		return Finding{}, false
 	}
 
-	if record.Dangling {
+	if record.Dangling && !wildcard(host) {
 		return Finding{
 			Host: host, Canonical: record.Canonical,
 			State: "vulnerable", Confidence: "medium",
 			Detail: "canonical name " + record.Canonical + " does not resolve, leaving a dangling delegation",
 		}, true
+	}
+	if finding, ok := nameserverTakeover(host); ok {
+		return finding, true
+	}
+	return Finding{}, false
+}
+
+func wildcard(host string) bool {
+	if parent := parentDomain(host); parent != "" {
+		return resolve.Wildcard(parent)
+	}
+	return false
+}
+
+func parentDomain(host string) string {
+	index := strings.Index(host, ".")
+	if index < 0 || index+1 >= len(host) {
+		return ""
+	}
+	return host[index+1:]
+}
+
+func nameserverTakeover(host string) (Finding, bool) {
+	for _, candidate := range []string{host, parentDomain(host)} {
+		if candidate == "" {
+			continue
+		}
+		servers := resolve.NS(candidate)
+		for _, nameserver := range servers {
+			if nameserver != "" && !resolve.Resolves(nameserver) {
+				return Finding{
+					Host: host, Canonical: nameserver,
+					State: "vulnerable", Confidence: "medium",
+					Detail: "delegated nameserver " + nameserver + " does not resolve, a lame delegation open to nameserver takeover",
+				}, true
+			}
+		}
 	}
 	return Finding{}, false
 }

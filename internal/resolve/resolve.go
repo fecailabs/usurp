@@ -19,9 +19,53 @@ type Result struct {
 
 const (
 	typeA     = 1
+	typeNS    = 2
 	typeCNAME = 5
 	rcodeName = 3
 )
+
+func NS(host string) []string {
+	servers := nameservers()
+	answers, _, ok := resolve(servers, host, typeNS)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, answer := range answers {
+		if answer.kind == typeNS && answer.data != "" {
+			out = append(out, strings.TrimSuffix(answer.data, "."))
+		}
+	}
+	return out
+}
+
+func Resolves(host string) bool {
+	servers := nameservers()
+	addresses, _, ok := queryA(servers, host)
+	if !ok {
+		if _, err := net.LookupHost(host); err == nil {
+			return true
+		}
+		return false
+	}
+	return len(addresses) > 0
+}
+
+func Wildcard(parent string) bool {
+	probe := randomLabel() + "." + parent
+	return Lookup(probe).Resolves
+}
+
+func randomLabel() string {
+	var id [4]byte
+	rand.Read(id[:])
+	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+	out := make([]byte, 12)
+	for index := range out {
+		out[index] = alphabet[int(id[index%len(id)])*(index+7)%len(alphabet)]
+	}
+	return "wc" + string(out)
+}
 
 func Lookup(host string) Result {
 	servers := nameservers()
@@ -192,6 +236,10 @@ func parse(message []byte) ([]record, int, bool) {
 		case typeCNAME:
 			if name, ok := readName(message, rdata); ok {
 				out = append(out, record{kind: typeCNAME, data: name})
+			}
+		case typeNS:
+			if name, ok := readName(message, rdata); ok {
+				out = append(out, record{kind: typeNS, data: name})
 			}
 		}
 		offset = rdata + length
