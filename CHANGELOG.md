@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+- Replaced the standard-library CNAME lookup with a dependency-free raw DNS resolver that
+  reads the actual CNAME and A records, so dangling delegations whose targets no longer
+  resolve are detected reliably instead of depending on the host's resolver build.
+- Dangling detection now keys on the canonical target failing to resolve, not only on the
+  host returning NXDOMAIN.
+- Each provider now carries a status tier: confirmed providers report high confidence,
+  edge-case providers report medium and are promoted to high only when corroborated by the
+  response status or headers, and low-signal providers surface only in `-all` mode.
+- Findings corroborate body fingerprints with HTTP status codes and characteristic headers.
+- Added AWS Elastic Beanstalk, Campaign Monitor, Strikingly and LaunchRock, and tightened
+  the Amazon S3 target patterns.
+
 ## 0.1.0
 
 Initial release.

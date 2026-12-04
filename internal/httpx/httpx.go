@@ -40,29 +40,35 @@ func New(options Options) *Client {
 	}
 }
 
-func (c *Client) Fetch(host string) string {
-	for _, scheme := range []string{"https://", "http://"} {
-		if body, ok := c.get(scheme + host); ok {
-			return body
-		}
-	}
-	return ""
+type Response struct {
+	Status int
+	Header http.Header
+	Body   string
 }
 
-func (c *Client) get(target string) (string, bool) {
+func (c *Client) Fetch(host string) (Response, bool) {
+	for _, scheme := range []string{"https://", "http://"} {
+		if response, ok := c.get(scheme + host); ok {
+			return response, true
+		}
+	}
+	return Response{}, false
+}
+
+func (c *Client) get(target string) (Response, bool) {
 	request, err := http.NewRequest("GET", target, nil)
 	if err != nil {
-		return "", false
+		return Response{}, false
 	}
 	request.Header.Set("User-Agent", c.options.Agent)
 	response, err := c.http.Do(request)
 	if err != nil {
-		return "", false
+		return Response{}, false
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
 	if err != nil {
-		return "", false
+		return Response{}, false
 	}
-	return string(data), true
+	return Response{Status: response.StatusCode, Header: response.Header, Body: string(data)}, true
 }

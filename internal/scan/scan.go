@@ -59,20 +59,16 @@ func inspect(client *httpx.Client, options Options, host string) (Finding, bool)
 	matched, ok := service.ByTarget(record.Canonical)
 
 	if ok {
-		body := client.Fetch(host)
-		if body != "" && matched.Unclaimed(body) {
-			return Finding{
-				Host: host, Canonical: record.Canonical, Service: matched.Name,
-				State: "vulnerable", Confidence: "high",
-				Detail: "canonical name points at " + matched.Name + " and the service returned an unclaimed-resource page",
-			}, true
-		}
 		if matched.Dangling && record.Dangling {
 			return Finding{
 				Host: host, Canonical: record.Canonical, Service: matched.Name,
 				State: "vulnerable", Confidence: "high",
 				Detail: "canonical name points at " + matched.Name + " and the target no longer resolves",
 			}, true
+		}
+		response, fetched := client.Fetch(host)
+		if fetched && matched.Unclaimed(response.Body) {
+			return classify(host, record.Canonical, matched, response, options)
 		}
 		if options.All {
 			return Finding{
@@ -92,4 +88,36 @@ func inspect(client *httpx.Client, options Options, host string) (Finding, bool)
 		}, true
 	}
 	return Finding{}, false
+}
+
+func classify(host, canonical string, matched service.Service, response httpx.Response, options Options) (Finding, bool) {
+	corroborated := matched.Corroborated(response.Status, response.Header)
+	switch matched.Status {
+	case service.Informational:
+		if !options.All {
+			return Finding{}, false
+		}
+		return Finding{
+			Host: host, Canonical: canonical, Service: matched.Name,
+			State: "potential", Confidence: "low",
+			Detail: matched.Name + " returned its shared not-found page; this provider rarely yields a takeover",
+		}, true
+	case service.Edge:
+		confidence := "medium"
+		detail := "canonical name points at " + matched.Name + " and the unclaimed-page fingerprint matched"
+		if corroborated {
+			confidence = "high"
+			detail += ", corroborated by the response status or headers"
+		}
+		return Finding{
+			Host: host, Canonical: canonical, Service: matched.Name,
+			State: "vulnerable", Confidence: confidence, Detail: detail,
+		}, true
+	default:
+		return Finding{
+			Host: host, Canonical: canonical, Service: matched.Name,
+			State: "vulnerable", Confidence: "high",
+			Detail: "canonical name points at " + matched.Name + " and the service returned an unclaimed-resource page",
+		}, true
+	}
 }

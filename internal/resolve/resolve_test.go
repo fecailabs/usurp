@@ -1,0 +1,45 @@
+package resolve
+
+import "testing"
+
+func TestParseCNAME(t *testing.T) {
+	message := []byte{
+		0x12, 0x34, 0x81, 0x80, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+		0x04, 't', 'e', 's', 't', 0x00, 0x00, 0x05, 0x00, 0x01,
+		0xc0, 0x0c, 0x00, 0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3c, 0x00, 0x0d,
+		0x01, 'a', 0x06, 'g', 'i', 't', 'h', 'u', 'b', 0x02, 'i', 'o', 0x00,
+	}
+	answers, rcode, ok := parse(message)
+	if !ok || rcode != 0 {
+		t.Fatalf("parse failed ok=%v rcode=%d", ok, rcode)
+	}
+	if len(answers) != 1 || answers[0].kind != typeCNAME || answers[0].data != "a.github.io" {
+		t.Fatalf("unexpected answers: %+v", answers)
+	}
+}
+
+func TestParseA(t *testing.T) {
+	message := []byte{
+		0x12, 0x34, 0x81, 0x80, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+		0x01, 'a', 0x00, 0x00, 0x01, 0x00, 0x01,
+		0xc0, 0x0c, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3c, 0x00, 0x04,
+		0x5d, 0xb8, 0xd8, 0x22,
+	}
+	answers, _, ok := parse(message)
+	if !ok {
+		t.Fatal("parse failed")
+	}
+	if len(answers) != 1 || answers[0].kind != typeA || answers[0].data != "93.184.216.34" {
+		t.Fatalf("unexpected answers: %+v", answers)
+	}
+}
+
+func TestBuildQuery(t *testing.T) {
+	query := buildQuery("a.example.com", typeA)
+	if len(query) < 12 {
+		t.Fatal("query too short")
+	}
+	if query[len(query)-4] != 0x00 || query[len(query)-3] != 0x01 {
+		t.Fatal("qtype not set to A")
+	}
+}
